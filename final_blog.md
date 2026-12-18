@@ -186,7 +186,7 @@
 
 **博客园 Markdown 编辑器后台截图：**
 
-https://cdn.jsdelivr.net/gh/YCZ99/sw-engineering-makeup@main/screenshots/editor.png
+![博客园 Markdown 编辑器后台截图](https://cdn.jsdelivr.net/gh/YCZ99/sw-engineering-makeup@main/screenshots/editor.png)
 
 ### 2. Hugging Face API 调用与前端交互
 
@@ -253,7 +253,7 @@ Content-Type: application/json
 
 **个人主页截图：**
 
-https://cdn.jsdelivr.net/gh/YCZ99/sw-engineering-makeup@main/screenshots/profile.png
+![GitHub 个人主页截图](https://cdn.jsdelivr.net/gh/YCZ99/sw-engineering-makeup@main/screenshots/profile.png)
 
 个人主页链接：https://github.com/YCZ99
 
@@ -443,7 +443,7 @@ python test_game.py
 
 补做期间按功能分多次提交，提交信息包括 `docs`、`feat`、`test`、`fix` 等类型；完整提交记录见 GitHub 仓库。代码签入记录截图：
 
-https://cdn.jsdelivr.net/gh/YCZ99/sw-engineering-makeup@main/screenshots/game_commits.png
+![箭头游戏提交记录截图](https://cdn.jsdelivr.net/gh/YCZ99/sw-engineering-makeup@main/screenshots/game_commits.png)
 
 ### 8. PSP 表格
 
@@ -770,7 +770,7 @@ campus_lost_found/
 
 补做期间按功能分多次提交，提交信息包含 `docs`、`feat`、`test`、`fix` 等类型。代码签入记录截图：
 
-https://cdn.jsdelivr.net/gh/YCZ99/sw-engineering-makeup@main/screenshots/web_commits.png
+![失物招领 Web 提交记录截图](https://cdn.jsdelivr.net/gh/YCZ99/sw-engineering-makeup@main/screenshots/web_commits.png)
 
 ### 8. 遇到的代码模块异常或结对困难及解决方法
 
