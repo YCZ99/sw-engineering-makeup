@@ -180,9 +180,9 @@
 
 - 博客园：使用个人博客园账号，编辑器为 Markdown；班级与实名信息以课程后台为准；
 - GitHub：使用个人 GitHub 账号；个人主页采用“与 GitHub ID 同名的仓库 + README”方案，见下方链接；
-- Hugging Face：注册账号并创建 Read Token；Token 只放在服务端环境变量中，不写进代码、日志或仓库；该 Token 需要具备 Inference Providers 权限，账号需要 pre-paid credits 或 PRO 订阅；
-- 本地环境：Python 3.12 + Flask；Flask 负责调用 Hugging Face Inference Providers（fal-ai 路由），前端负责提示词输入、生成状态展示、结果图和调用记录；
-- 网络：本机访问 Hugging Face 需要代理；启动 Flask 前设置 `HF_PROXY=http://127.0.0.1:7890`，Token 只放在服务端环境变量 `HF_TOKEN` 中。使用 Hugging Face Inference Providers 还需要账号具备 pre-paid credits 或 PRO 订阅。
+- Hugging Face：注册账号并创建 Read Token；Token 只放在服务端环境变量中，不写进代码、日志或仓库；该 Token 需要具备 Inference Providers 权限。我的账号没有 Inference Providers credits，所以实际成图走了同一个 Hugging Face 平台上的公开 Space 免费回退路径（详见下文）；
+- 本地环境：Python 3.12 + Flask；Flask 负责调用 Hugging Face Inference Providers（fal-ai 路由），402 时回退到 Hugging Face 上公开的 DamarJati/FLUX.1-RealismLora Space（同一 XLabs LoRA）；前端负责提示词输入、生成状态展示、结果图和调用记录；
+- 网络：本机访问 Hugging Face 需要代理；启动 Flask 前设置 `HF_PROXY=http://127.0.0.1:7890`，Token 只放在服务端环境变量 `HF_TOKEN` 中。Inference Providers 需要 pre-paid credits 或 PRO；账号没有 credits 时，后端自动回退到 HF Space（ZeroGPU 免费额度）。
 
 **博客园 Markdown 编辑器后台截图：**
 
@@ -190,7 +190,7 @@
 
 ### 2. Hugging Face API 调用与前端交互
 
-**模型与端点：** 作业指定模型为 `XLabs-AI/flux-RealismLora`。2026-12 时，该模型在 `hf-inference` 已不再支持，但在 Hugging Face Inference Providers 的 `fal-ai` 路由仍然可用；本次通过 `fal-ai` 路由调用：
+**模型与端点：** 作业指定模型为 `XLabs-AI/flux-RealismLora`。2026-12 时，该模型在 `hf-inference` 已不再支持，但在 Hugging Face Inference Providers 的 `fal-ai` 路由仍然可用；后端优先通过 `fal-ai` 路由调用：
 
 ```text
 POST https://router.huggingface.co/fal-ai/fal-ai/flux-lora
@@ -201,19 +201,47 @@ Content-Type: application/json
 ```
 
 - provider 映射来自 Hugging Face Hub 的 `inferenceProviderMapping`：XLabs LoRA 对应 fal-ai 的 `fal-ai/flux-lora`，备用 `black-forest-labs/FLUX.1-dev` 对应 `fal-ai/flux/dev`；
-- 如果指定模型失败，会尝试备用 FLUX.1-dev，并在页面和日志中明确显示实际使用的 provider 与模型；
-- 如果返回 401/403，会提示 Token/权限问题；如果返回 402，会明确提示需要 Inference Providers 的预付费 credits 或 PRO；
+- 如果指定模型返回非额度类错误，会尝试备用 FLUX.1-dev；
+- 如果返回 401/403，会提示 Token/权限问题；如果返回 402（Inference Providers 没有 credits），后端进入免费回退：调用 Hugging Face 上公开的 `DamarJati/FLUX.1-RealismLora` Space（ZeroGPU 免费额度）。该 Space 源码加载 `black-forest-labs/FLUX.1-dev` + `XLabs-AI/flux-RealismLora`，是同一个 XLabs LoRA；它通过 Gradio queue API（`/gradio_api/queue/join` + `/gradio_api/queue/data`）调用；
+- 页面和日志会明确显示 `provider: fal-ai`（402）和 `provider: hf-space`（200）两条尝试记录；
 - **调用失败时的尝试记录也会保留**，不会把失败写成成功。
 
 **前端：** 页面包含提示词输入、V1/V2/V3 三个提示词版本、模型选择、生成按钮、结果大图、下载、本次会话缩略图、调用记录和历史成功调用。Token 只在 Flask 服务端读取，前端只能看到“是否已配置”的布尔值。
 
-**API 调用成功记录：**
+**API 调用成功记录（含 402 → HF Space 回退）：**
 
-{{HF_API_LOG}}
+![Flux Realism Studio 调用记录](https://cdn.jsdelivr.net/gh/YCZ99/flux-realism-studio@main/docs/screenshots/02_api_log.png)
+
+真实返回日志节选（来自 `outputs/final_call.txt`）：
+
+```text
+状态: HTTP 200 · 图片已返回
+请求 ID: req_ff77605be436
+时间: 2026/12/20 13:36:23
+模型（请求）: XLabs-AI/flux-RealismLora
+模型（实际）: XLabs-AI/flux-RealismLora（Inference Providers 402 → 同一 XLabs LoRA 的 HF Space（DamarJati/FLUX.1-RealismLora））
+提供方: HF Space · DamarJati/FLUX.1-RealismLora
+端点: https://damarjati-flux-1-realismlora.hf.space/gradio_api/queue/join
+耗时: 28.77 s
+图片大小: 793.3 KB
+
+尝试记录:
+  1. XLabs-AI/flux-RealismLora
+     https://router.huggingface.co/fal-ai/fal-ai/flux-lora
+     HTTP 402 · 0.99 s
+     provider: fal-ai
+     {"error":"Purchase pre-paid credits to continue using Inference Providers. Alternatively, subscribe to PRO to get monthly included credits."}
+  2. XLabs-AI/flux-RealismLora
+     https://damarjati-flux-1-realismlora.hf.space/gradio_api/queue/join
+     HTTP 200 · 27.79 s · 812372 bytes
+     provider: hf-space
+```
 
 **最终生成图像：**
 
-{{HF_IMAGE}}
+![最终生成图像](https://cdn.jsdelivr.net/gh/YCZ99/flux-realism-studio@main/outputs/final.png)
+
+![Flux Realism Studio 成功界面](https://cdn.jsdelivr.net/gh/YCZ99/flux-realism-studio@main/docs/screenshots/01_studio.png)
 
 **提示词设计思路与修改过程：**
 
@@ -225,7 +253,7 @@ Content-Type: application/json
 
 **操作步骤：**
 
-1. 在 Hugging Face 的 Billing / Inference Providers 页面确认账号有 pre-paid credits 或 PRO 订阅；
+1. 在 Hugging Face 的 Billing / Inference Providers 页面确认账号有 pre-paid credits 或 PRO 订阅（没有 credits 时后端会自动回退到同一 LoRA 的 HF Space 免费路径，详见上文）；
 2. 在 Flask 启动前设置 `HF_TOKEN`（以及必要的 `HF_PROXY`）；
 3. 打开 `http://127.0.0.1:5001`；
 4. 选择或修改提示词版本，选择模型；
@@ -239,7 +267,10 @@ Content-Type: application/json
 - 模型和 provider 会变化：作业示例模型在 `hf-inference` 已下线，通过 Hugging Face Hub 的 provider 映射改用 `fal-ai`；同时发现 Inference Providers 的额度独立于账号注册，需要 credits 或 PRO。这让我理解了 AIGC 应用的“模型可用性”不只有模型本身，还有 provider、额度和计费；
 - 提示词的具体程度会直接影响结果，但“更长”不等于“更好”，关键是主体、环境、光线、镜头和排除项是否清楚；
 - 前端不只要显示成功，还要显示失败原因和尝试记录，这样使用者才知道发生了什么；
+- 我的账号没有境外支付条件，无法购买 Inference Providers credits；最后通过 Hugging Face 上公开的 DamarJati/FLUX.1-RealismLora Space（ZeroGPU 免费额度）完成真实调用。它是同一个 XLabs LoRA，但不是官方 Inference Providers；日志保留 fal-ai 402 和 hf-space 200 两条记录，正文也标明这一区别；
 - 把 token 留在服务端，是这次作业里我最先确定的安全边界。
+
+> 说明：作业要求调用 Hugging Face 推理接口。我优先实现了 Inference Providers（fal-ai）路径，但账号没有 credits、也没有境外支付条件；最终成图用 Hugging Face 上公开的同一 LoRA Space 完成。它不是 Inference Providers，日志和正文都如实标出。若老师要求必须走官方 Inference Providers，这一项仍有局限。
 
 ### 3. GitHub 个人主页
 
